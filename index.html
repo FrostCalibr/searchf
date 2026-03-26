@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus Search</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07080f;
+    --surface: rgba(255,255,255,0.04);
+    --surface-hover: rgba(255,255,255,0.07);
+    --border: rgba(255,255,255,0.08);
+    --border-focus: rgba(99,179,237,0.5);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #63b3ed;
+    --accent-glow: rgba(99,179,237,0.2);
+    --accent2: #f6ad55;
+    --danger: #fc8181;
+    --success: #68d391;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font: 'Sora', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(99,179,237,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 80%, rgba(246,173,85,0.05) 0%, transparent 55%),
+      radial-gradient(ellipse 50% 40% at 50% 50%, rgba(20,20,40,1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Grain overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 60px 20px 40px;
+    gap: 0;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeSlideDown 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), rgba(99,179,237,0.3));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(99,179,237,0.3);
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; }
+
+  .logo-text {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--accent), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  h1 {
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    background: linear-gradient(160deg, #ffffff 30%, rgba(255,255,255,0.5));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    color: var(--muted);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  /* Card shell */
+  .card {
+    width: 100%;
+    max-width: 680px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(20px);
+    overflow: hidden;
+    animation: fadeSlideUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+    transition: border-color 0.3s;
+  }
+
+  .card:focus-within {
+    border-color: rgba(99,179,237,0.25);
+    box-shadow: 0 0 0 1px rgba(99,179,237,0.1), 0 20px 60px rgba(0,0,0,0.4);
+  }
+
+  /* URL Config Bar */
+  .url-config {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .url-badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    background: rgba(246,173,85,0.1);
+    border: 1px solid rgba(246,173,85,0.2);
+    border-radius: 6px;
+    padding: 3px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .url-input-wrap {
+    flex: 1;
+    position: relative;
+  }
+
+  #urlTemplate {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+    caret-color: var(--accent);
+    transition: color 0.2s;
+    padding: 2px 0;
+  }
+
+  #urlTemplate:focus { color: var(--text); }
+  #urlTemplate::placeholder { color: rgba(107,114,128,0.5); }
+
+  .url-hint {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: rgba(107,114,128,0.5);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Search Area */
+  .search-area {
+    padding: 20px 20px 16px;
+    position: relative;
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 6px 6px 18px;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+  }
+
+  .search-row:focus-within {
+    border-color: var(--border-focus);
+    background: rgba(99,179,237,0.04);
+    box-shadow: 0 0 0 3px var(--accent-glow), 0 8px 32px rgba(0,0,0,0.3);
+  }
+
+  .search-icon {
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: color 0.2s;
+    display: flex;
+  }
+
+  .search-row:focus-within .search-icon { color: var(--accent); }
+
+  #searchInput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--font);
+    font-size: 1.05rem;
+    font-weight: 400;
+    color: var(--text);
+    caret-color: var(--accent);
+    min-width: 0;
+    padding: 8px 0;
+  }
+
+  #searchInput::placeholder { color: var(--muted); font-weight: 300; }
+
+  .search-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .btn-icon:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+    border-color: rgba(255,255,255,0.14);
+    transform: translateY(-1px);
+  }
+
+  .btn-icon:active { transform: translateY(0); }
+
+  .btn-icon svg { width: 16px; height: 16px; }
+
+  .btn-go {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), #4299e1);
+    color: #fff;
+    font-family: var(--font);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: 0.03em;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 4px 16px rgba(99,179,237,0.3);
+    white-space: nowrap;
+  }
+
+  .btn-go:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(99,179,237,0.4);
+    background: linear-gradient(135deg, #76c0f0, #63b3ed);
+  }
+
+  .btn-go:active { transform: translateY(0); box-shadow: 0 2px 8px rgba(99,179,237,0.3); }
+  .btn-go svg { width: 14px; height: 14px; }
+
+  /* Suggestions dropdown */
+  .suggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 20px;
+    right: 20px;
+    background: #0f1119;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    z-index: 100;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+    display: none;
+  }
+
+  .suggestions.visible { display: block; animation: suggFadeIn 0.2s ease both; }
+
+  @keyframes suggFadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .sugg-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sugg-item:last-child { border-bottom: none; }
+  .sugg-item:hover, .sugg-item.active { background: var(--surface-hover); }
+
+  .sugg-item-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: rgba(99,179,237,0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+
+  .sugg-item-icon svg { width: 13px; height: 13px; }
+
+  .sugg-item-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sugg-main {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sugg-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sugg-badge {
+    font-size: 0.65rem;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+
+  .sugg-badge.saved {
+    background: rgba(246,173,85,0.12);
+    color: var(--accent2);
+    border: 1px solid rgba(246,173,85,0.2);
+  }
+
+  .sugg-badge.history {
+    background: rgba(107,114,128,0.1);
+    color: var(--muted);
+    border: 1px solid rgba(107,114,128,0.15);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    background: rgba(255,255,255,0.01);
+    animation: fadeSlideUp 1s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+  }
+
+  .tab {
+    padding: 12px 4px;
+    margin-right: 24px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    white-space: nowrap;
+  }
+
+  .tab .count {
+    font-size: 0.65rem;
+    padding: 1px 6px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.08);
+    color: var(--muted);
+    font-weight: 600;
+    min-width: 18px;
+    text-align: center;
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .tab.active .count {
+    background: rgba(99,179,237,0.15);
+    color: var(--accent);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* Panel */
+  .panel {
+    display: none;
+    padding: 16px 20px 20px;
+    animation: panelIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .panel.active { display: block; }
+
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+  }
+
+  .empty-state svg { opacity: 0.3; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.85rem; }
+  .empty-state span { font-size: 0.75rem; opacity: 0.6; display: block; margin-top: 4px; }
+
+  /* List items */
+  .list { display: flex; flex-direction: column; gap: 6px; }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    group: '';
+  }
+
+  .list-item:hover {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.1);
+    transform: translateX(3px);
+  }
+
+  .list-item:hover .item-actions { opacity: 1; }
+
+  .item-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.85rem;
+  }
+
+  .item-icon.history-icon {
+    background: rgba(107,114,128,0.1);
+    color: var(--muted);
+  }
+
+  .item-icon.saved-icon {
+    background: rgba(246,173,85,0.12);
+    color: var(--accent2);
+  }
+
+  .item-icon svg { width: 15px; height: 15px; }
+
+  .item-body { flex: 1; min-width: 0; }
+
+  .item-title {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+
+  .item-nick {
+    font-size: 0.72rem;
+    color: var(--accent2);
+    font-weight: 500;
+    margin-bottom: 1px;
+  }
+
+  .item-meta {
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    flex-shrink: 0;
+  }
+
+  .list-item:hover .item-actions { opacity: 1; }
+
+  .act-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .act-btn svg { width: 12px; height: 12px; }
+  .act-btn:hover { background: var(--surface-hover); }
+  .act-btn.del:hover { background: rgba(252,129,129,0.1); color: var(--danger); border-color: rgba(252,129,129,0.2); }
+  .act-btn.save-btn:hover { background: rgba(246,173,85,0.1); color: var(--accent2); border-color: rgba(246,173,85,0.2); }
+
+  /* Save Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal-overlay.visible {
+    display: flex;
+    animation: modalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 420px;
+    background: #0f1119;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--radius);
+    padding: 28px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+    animation: modalSlide 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes modalSlide {
+    from { transform: translateY(20px) scale(0.97); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .modal-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-title svg { color: var(--accent2); }
+
+  .modal-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .modal-close:hover { background: var(--surface-hover); color: var(--text); }
+  .modal-close svg { width: 14px; height: 14px; }
+
+  .field { margin-bottom: 16px; }
+
+  .field label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+
+  .field input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    font-family: var(--font);
+    font-size: 0.9rem;
+    color: var(--text);
+    outline: none;
+    transition: all 0.2s;
+  }
+
+  .field input:focus {
+    border-color: var(--border-focus);
+    background: rgba(99,179,237,0.04);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .field input::placeholder { color: var(--muted); }
+
+  .emoji-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .emoji-opt {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .emoji-opt:hover, .emoji-opt.active {
+    background: rgba(99,179,237,0.1);
+    border-color: var(--border-focus);
+    transform: scale(1.1);
+  }
+
+  .modal-footer {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .btn-cancel {
+    flex: 1;
+    padding: 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-cancel:hover { background: var(--surface-hover); color: var(--text); }
+
+  .btn-save-confirm {
+    flex: 2;
+    padding: 11px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: linear-gradient(135deg, var(--accent2), #ed8936);
+    color: #fff;
+    font-family: var(--font);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(246,173,85,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-save-confirm:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(246,173,85,0.4);
+  }
+
+  .btn-save-confirm svg { width: 14px; height: 14px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1a1d2e;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 40px;
+    padding: 10px 20px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+    z-index: 300;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .toast-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    flex-shrink: 0;
+  }
+
+  /* Clear all */
+  .panel-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .panel-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 500;
+  }
+
+  .clear-all-btn {
+    font-size: 0.72rem;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: var(--font);
+    padding: 3px 6px;
+    border-radius: 5px;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .clear-all-btn:hover { color: var(--danger); background: rgba(252,129,129,0.07); }
+  .clear-all-btn svg { width: 11px; height: 11px; }
+
+  /* Animations */
+  @keyframes fadeSlideDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Ripple on search */
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.5; }
+    100% { transform: scale(4); opacity: 0; }
+  }
+
+  .pulse-ring {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  @media (max-width: 520px) {
+    .header { margin-bottom: 32px; }
+    h1 { font-size: 2rem; }
+    .btn-go span { display: none; }
+    .url-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo-mark">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+      </div>
+      <span class="logo-text">Nexus</span>
+    </div>
+    <h1>Smart Search</h1>
+    <p class="subtitle">Search anywhere — saved, remembered, fast.</p>
+  </div>
+
+  <!-- Main Card -->
+  <div class="card">
+    <!-- URL Template Config -->
+    <div class="url-config">
+      <span class="url-badge">Endpoint</span>
+      <div class="url-input-wrap">
+        <input type="text" id="urlTemplate" placeholder="https://example.com/?q={query}" autocomplete="off" spellcheck="false">
+      </div>
+      <span class="url-hint">use {query}</span>
+    </div>
+
+    <!-- Search Row -->
+    <div class="search-area">
+      <div class="search-row">
+        <span class="search-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+        </span>
+        <input type="text" id="searchInput" placeholder="Search anything..." autocomplete="off" spellcheck="false">
+        <div class="search-actions">
+          <button class="btn-icon" id="saveCurrentBtn" title="Save this search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+            </svg>
+          </button>
+          <button class="btn-go" id="goBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+            <span>Search</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Suggestions Dropdown -->
+      <div class="suggestions" id="suggestions"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" data-panel="history">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Recent
+        <span class="count" id="histCount">0</span>
+      </div>
+      <div class="tab" data-panel="saved">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        Saved
+        <span class="count" id="savedCount">0</span>
+      </div>
+    </div>
+
+    <!-- History Panel -->
+    <div class="panel active" id="panel-history">
+      <div class="panel-actions">
+        <span class="panel-label">Search history</span>
+        <button class="clear-all-btn" id="clearHistBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          Clear all
+        </button>
+      </div>
+      <div class="list" id="historyList"></div>
+      <div class="empty-state" id="histEmpty">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <p>No searches yet</p>
+        <span>Your recent searches will appear here</span>
+      </div>
+    </div>
+
+    <!-- Saved Panel -->
+    <div class="panel" id="panel-saved">
+      <div class="panel-actions">
+        <span class="panel-label">Saved searches</span>
+        <button class="clear-all-btn" id="clearSavedBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          Clear all
+        </button>
+      </div>
+      <div class="list" id="savedList"></div>
+      <div class="empty-state" id="savedEmpty">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <p>Nothing saved yet</p>
+        <span>Bookmark searches with a custom nickname</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save Modal -->
+<div class="modal-overlay" id="saveModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        Save Search
+      </div>
+      <button class="modal-close" id="modalClose">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="field">
+      <label>Search Query</label>
+      <input type="text" id="modalQuery" placeholder="e.g. javascript tutorials" readonly>
+    </div>
+
+    <div class="field">
+      <label>Nickname</label>
+      <input type="text" id="modalNick" placeholder="e.g. My JS Bookmarks" maxlength="40">
+    </div>
+
+    <div class="field">
+      <label>Icon</label>
+      <div class="emoji-row" id="emojiRow">
+        <span class="emoji-opt active" data-emoji="🔍">🔍</span>
+        <span class="emoji-opt" data-emoji="⭐">⭐</span>
+        <span class="emoji-opt" data-emoji="🎯">🎯</span>
+        <span class="emoji-opt" data-emoji="💡">💡</span>
+        <span class="emoji-opt" data-emoji="🚀">🚀</span>
+        <span class="emoji-opt" data-emoji="📌">📌</span>
+        <span class="emoji-opt" data-emoji="🔖">🔖</span>
+        <span class="emoji-opt" data-emoji="💎">💎</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" id="modalCancel">Cancel</button>
+      <button class="btn-save-confirm" id="modalSave">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+        Save Search
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <div class="toast-dot"></div>
+  <span id="toastMsg">Saved!</span>
+</div>
+
+<script>
+  // === STATE ===
+  const LS_HIST = 'nx_history';
+  const LS_SAVED = 'nx_saved';
+  const LS_URL = 'nx_url';
+  const MAX_HIST = 30;
+
+  let history = JSON.parse(localStorage.getItem(LS_HIST) || '[]');
+  let saved = JSON.parse(localStorage.getItem(LS_SAVED) || '[]');
+  let selectedEmoji = '🔍';
+  let pendingQuery = '';
+  let suggActiveIdx = -1;
+
+  // === ELEMENTS ===
+  const urlInput = document.getElementById('urlTemplate');
+  const searchInput = document.getElementById('searchInput');
+  const goBtn = document.getElementById('goBtn');
+  const saveCurrentBtn = document.getElementById('saveCurrentBtn');
+  const suggestions = document.getElementById('suggestions');
+  const historyList = document.getElementById('historyList');
+  const savedList = document.getElementById('savedList');
+  const histEmpty = document.getElementById('histEmpty');
+  const savedEmpty = document.getElementById('savedEmpty');
+  const histCount = document.getElementById('histCount');
+  const savedCount = document.getElementById('savedCount');
+  const clearHistBtn = document.getElementById('clearHistBtn');
+  const clearSavedBtn = document.getElementById('clearSavedBtn');
+
+  const saveModal = document.getElementById('saveModal');
+  const modalClose = document.getElementById('modalClose');
+  const modalCancel = document.getElementById('modalCancel');
+  const modalSave = document.getElementById('modalSave');
+  const modalQuery = document.getElementById('modalQuery');
+  const modalNick = document.getElementById('modalNick');
+  const emojiRow = document.getElementById('emojiRow');
+
+  const toast = document.getElementById('toast');
+  const toastMsg = document.getElementById('toastMsg');
+
+  // === INIT ===
+  urlInput.value = localStorage.getItem(LS_URL) || 'https://www.youtube.com/results?search_query={query}';
+  renderHistory();
+  renderSaved();
+
+  // === URL SAVE ===
+  urlInput.addEventListener('input', () => {
+    localStorage.setItem(LS_URL, urlInput.value);
+  });
+
+  // === SEARCH ===
+  function doSearch(query) {
+    query = query.trim();
+    if (!query) return;
+    const template = urlInput.value.trim();
+    if (!template || !template.includes('{query}')) {
+      showToast('⚠️ URL must include {query}', false);
+      urlInput.focus();
+      return;
+    }
+    const url = template.replace('{query}', encodeURIComponent(query));
+    addToHistory(query);
+    hideSugg();
+    window.open(url, '_blank');
+  }
+
+  goBtn.addEventListener('click', () => doSearch(searchInput.value));
+
+  searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (suggActiveIdx >= 0) {
+        const items = suggestions.querySelectorAll('.sugg-item');
+        if (items[suggActiveIdx]) {
+          const q = items[suggActiveIdx].dataset.query;
+          searchInput.value = q;
+          hideSugg();
+          doSearch(q);
+        }
+      } else {
+        doSearch(searchInput.value);
+      }
+    }
+    if (e.key === 'Escape') hideSugg();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      navigateSugg(1);
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      navigateSugg(-1);
+    }
+  });
+
+  searchInput.addEventListener('input', () => {
+    updateSugg();
+  });
+
+  searchInput.addEventListener('focus', () => {
+    updateSugg();
+  });
+
+  document.addEventListener('click', e => {
+    if (!suggestions.contains(e.target) && e.target !== searchInput) hideSugg();
+  });
+
+  // === SUGGESTIONS ===
+  function updateSugg() {
+    const q = searchInput.value.trim().toLowerCase();
+    const allItems = [
+      ...saved.map(s => ({ type: 'saved', query: s.query, nick: s.nick, emoji: s.emoji })),
+      ...history.map(h => ({ type: 'history', query: h.query }))
+    ];
+
+    const filtered = q
+      ? allItems.filter(i => i.query.toLowerCase().includes(q) || (i.nick && i.nick.toLowerCase().includes(q)))
+      : allItems;
+
+    // Deduplicate
+    const seen = new Set();
+    const unique = filtered.filter(i => {
+      if (seen.has(i.query)) return false;
+      seen.add(i.query);
+      return true;
+    });
+
+    if (!unique.length) { hideSugg(); return; }
+
+    suggestions.innerHTML = unique.slice(0, 7).map((item, idx) => `
+      <div class="sugg-item" data-query="${escHtml(item.query)}" data-idx="${idx}">
+        <div class="sugg-item-icon">
+          ${item.type === 'saved'
+            ? `<span style="font-size:14px">${item.emoji || '🔍'}</span>`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`}
+        </div>
+        <div class="sugg-item-text">
+          ${item.nick ? `<div class="sugg-sub">${escHtml(item.nick)}</div>` : ''}
+          <div class="sugg-main">${escHtml(item.query)}</div>
+        </div>
+        <span class="sugg-badge ${item.type}">${item.type === 'saved' ? 'Saved' : 'Recent'}</span>
+      </div>
+    `).join('');
+
+    suggestions.querySelectorAll('.sugg-item').forEach(el => {
+      el.addEventListener('mousedown', e => {
+        e.preventDefault();
+        const q = el.dataset.query;
+        searchInput.value = q;
+        hideSugg();
+        doSearch(q);
+      });
+    });
+
+    suggActiveIdx = -1;
+    suggestions.classList.add('visible');
+  }
+
+  function navigateSugg(dir) {
+    const items = suggestions.querySelectorAll('.sugg-item');
+    if (!items.length) return;
+    items.forEach(i => i.classList.remove('active'));
+    suggActiveIdx = (suggActiveIdx + dir + items.length) % items.length;
+    items[suggActiveIdx].classList.add('active');
+    searchInput.value = items[suggActiveIdx].dataset.query;
+  }
+
+  function hideSugg() {
+    suggestions.classList.remove('visible');
+    suggActiveIdx = -1;
+  }
+
+  // === HISTORY ===
+  function addToHistory(query) {
+    history = history.filter(h => h.query !== query);
+    history.unshift({ query, time: Date.now() });
+    if (history.length > MAX_HIST) history = history.slice(0, MAX_HIST);
+    localStorage.setItem(LS_HIST, JSON.stringify(history));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    histCount.textContent = history.length;
+    if (!history.length) {
+      historyList.innerHTML = '';
+      histEmpty.style.display = '';
+      return;
+    }
+    histEmpty.style.display = 'none';
+    historyList.innerHTML = history.map((h, i) => `
+      <div class="list-item" data-query="${escHtml(h.query)}" data-type="history">
+        <div class="item-icon history-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div class="item-body">
+          <div class="item-title">${escHtml(h.query)}</div>
+          <div class="item-meta">${timeAgo(h.time)}</div>
+        </div>
+        <div class="item-actions">
+          <button class="act-btn save-btn" title="Save" data-idx="${i}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          </button>
+          <button class="act-btn del" title="Delete" data-idx="${i}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    historyList.querySelectorAll('.list-item').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('.act-btn')) return;
+        const q = el.dataset.query;
+        searchInput.value = q;
+        doSearch(q);
+      });
+    });
+
+    historyList.querySelectorAll('.act-btn.save-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        openSaveModal(history[+btn.dataset.idx].query);
+      });
+    });
+
+    historyList.querySelectorAll('.act-btn.del').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        history.splice(+btn.dataset.idx, 1);
+        localStorage.setItem(LS_HIST, JSON.stringify(history));
+        renderHistory();
+      });
+    });
+  }
+
+  clearHistBtn.addEventListener('click', () => {
+    history = [];
+    localStorage.setItem(LS_HIST, JSON.stringify(history));
+    renderHistory();
+    showToast('History cleared');
+  });
+
+  // === SAVED ===
+  function renderSaved() {
+    savedCount.textContent = saved.length;
+    if (!saved.length) {
+      savedList.innerHTML = '';
+      savedEmpty.style.display = '';
+      return;
+    }
+    savedEmpty.style.display = 'none';
+    savedList.innerHTML = saved.map((s, i) => `
+      <div class="list-item" data-query="${escHtml(s.query)}">
+        <div class="item-icon saved-icon" style="font-size:16px">${s.emoji || '🔍'}</div>
+        <div class="item-body">
+          ${s.nick ? `<div class="item-nick">${escHtml(s.nick)}</div>` : ''}
+          <div class="item-title">${escHtml(s.query)}</div>
+          <div class="item-meta">Saved ${timeAgo(s.time)}</div>
+        </div>
+        <div class="item-actions">
+          <button class="act-btn del" title="Remove" data-idx="${i}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    savedList.querySelectorAll('.list-item').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target.closest('.act-btn')) return;
+        const q = el.dataset.query;
+        searchInput.value = q;
+        doSearch(q);
+      });
+    });
+
+    savedList.querySelectorAll('.act-btn.del').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        saved.splice(+btn.dataset.idx, 1);
+        localStorage.setItem(LS_SAVED, JSON.stringify(saved));
+        renderSaved();
+        showToast('Removed from saved');
+      });
+    });
+  }
+
+  clearSavedBtn.addEventListener('click', () => {
+    saved = [];
+    localStorage.setItem(LS_SAVED, JSON.stringify(saved));
+    renderSaved();
+    showToast('Saved searches cleared');
+  });
+
+  // === SAVE MODAL ===
+  saveCurrentBtn.addEventListener('click', () => {
+    const q = searchInput.value.trim();
+    if (!q) { showToast('⚠️ Type something first', false); return; }
+    openSaveModal(q);
+  });
+
+  function openSaveModal(query) {
+    pendingQuery = query;
+    modalQuery.value = query;
+    modalNick.value = '';
+    selectedEmoji = '🔍';
+    document.querySelectorAll('.emoji-opt').forEach(e => {
+      e.classList.toggle('active', e.dataset.emoji === '🔍');
+    });
+    saveModal.classList.add('visible');
+    setTimeout(() => modalNick.focus(), 100);
+  }
+
+  function closeModal() { saveModal.classList.remove('visible'); }
+
+  modalClose.addEventListener('click', closeModal);
+  modalCancel.addEventListener('click', closeModal);
+  saveModal.addEventListener('click', e => { if (e.target === saveModal) closeModal(); });
+
+  emojiRow.querySelectorAll('.emoji-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+      emojiRow.querySelectorAll('.emoji-opt').forEach(e => e.classList.remove('active'));
+      opt.classList.add('active');
+      selectedEmoji = opt.dataset.emoji;
+    });
+  });
+
+  modalSave.addEventListener('click', () => {
+    const nick = modalNick.value.trim();
+    const query = pendingQuery;
+    if (!query) return;
+
+    // Check for duplicate
+    saved = saved.filter(s => s.query !== query);
+    saved.unshift({ query, nick, emoji: selectedEmoji, time: Date.now() });
+    localStorage.setItem(LS_SAVED, JSON.stringify(saved));
+    renderSaved();
+    closeModal();
+    showToast(`${selectedEmoji} Saved${nick ? ` as "${nick}"` : ''}`);
+
+    // Switch to saved tab
+    switchTab('saved');
+  });
+
+  modalNick.addEventListener('keydown', e => { if (e.key === 'Enter') modalSave.click(); });
+
+  // === TABS ===
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.panel));
+  });
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.panel === name));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `panel-${name}`));
+  }
+
+  // === TOAST ===
+  let toastTimeout;
+  function showToast(msg, success = true) {
+    toastMsg.textContent = msg;
+    toast.querySelector('.toast-dot').style.background = success ? 'var(--success)' : 'var(--accent2)';
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  // === UTILS ===
+  function escHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function timeAgo(ts) {
+    const s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
+  }
+</script>
+</body>
+</html>
